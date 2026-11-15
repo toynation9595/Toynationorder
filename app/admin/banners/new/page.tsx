@@ -12,6 +12,10 @@ export default async function NewBannerPage() {
         id={null}
         initial={{
           imagePublicId: "",
+          cropX: null,
+          cropY: null,
+          cropW: null,
+          cropH: null,
           label: "",
           title: "",
           linkText: "Shop now",

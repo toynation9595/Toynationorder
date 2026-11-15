@@ -63,7 +63,7 @@ export default async function BannersPage() {
                   </button>
                 </form>
               </div>
-              <img src={bannerImageUrl(b.imagePublicId)} alt="" className="aspect-[12/7] w-28 shrink-0 rounded-lg bg-gray-100 object-cover" />
+              <img src={bannerImageUrl(b.imagePublicId, b)} alt="" className="aspect-[12/7] w-28 shrink-0 rounded-lg bg-gray-100 object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-gray-900">{b.title}</span>

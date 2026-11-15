@@ -24,9 +24,25 @@ export function bannerHref(type: BannerLinkType, value: string): string {
   return `/products?q=${encodeURIComponent(value)}`;
 }
 
-/** 12:7 banner photo, smart crop. */
-export function bannerImageUrl(publicId: string): string {
-  return `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload/c_fill,g_auto,ar_12:7,f_auto,q_auto,w_800/${publicId}`;
+export type BannerCrop = { cropX: number | null; cropY: number | null; cropW: number | null; cropH: number | null };
+
+const CLD_BASE = () => `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`;
+
+export function hasCrop(c?: BannerCrop | null): c is { cropX: number; cropY: number; cropW: number; cropH: number } {
+  return !!c && c.cropX !== null && c.cropY !== null && !!c.cropW && !!c.cropH;
+}
+
+/** 12:7 banner photo: the owner's crop when set, else smart crop (g_auto). */
+export function bannerImageUrl(publicId: string, crop?: BannerCrop | null): string {
+  const t = hasCrop(crop)
+    ? `c_crop,x_${crop.cropX},y_${crop.cropY},w_${crop.cropW},h_${crop.cropH}/c_fill,ar_12:7,w_800,f_auto,q_auto`
+    : "c_fill,g_auto,ar_12:7,f_auto,q_auto,w_800";
+  return `${CLD_BASE()}/${t}/${publicId}`;
+}
+
+/** Original, uncropped image (same pixel space as the crop coordinates) for the "Adjust crop" step. */
+export function bannerOriginalUrl(publicId: string): string {
+  return `${CLD_BASE()}/f_auto,q_auto/${publicId}`;
 }
 
 /** Today as YYYY-MM-DD in Asia/Kolkata. */

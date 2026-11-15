@@ -13,7 +13,7 @@ Address (footer/About): Rajneel Square, Near Indian Oil Pump, Mumbai-Agra Servic
 - Tailwind CSS v4 (theme tokens in app/globals.css; `@apply` of custom classes is not allowed).
 - Neon Postgres + Drizzle ORM via the **Pool/websocket driver** (`drizzle-orm/neon-serverless`, lib/db/index.ts) — transactions + `SELECT … FOR UPDATE` rely on it. drizzle-kit for migrations.
 - Auth: custom. bcryptjs PIN hashes, `jose` JWT in httpOnly cookie `tn_session` (90 days). Lockout 15 min after 5 wrong PINs.
-- Images: Cloudinary Upload Widget (signed via /api/admin/cloudinary-sign, folders `toynation/products` and `toy-nation/banners` only); URLs from `cldUrl()` in lib/images.ts (`f_auto,q_auto,w_400` cards, `w_1200` detail) and `bannerImageUrl()` in lib/banner-presets.ts (`c_fill,g_auto,ar_12:7,f_auto,q_auto,w_800`). No Vercel image optimisation.
+- Images: Cloudinary Upload Widget (signed via /api/admin/cloudinary-sign, folders `toynation/products` and `toy-nation/banners` only); URLs from `cldUrl()` in lib/images.ts (`f_auto,q_auto,w_400` cards, `w_1200` detail) and `bannerImageUrl()` in lib/banner-presets.ts (owner crop: `c_crop,x,y,w,h/c_fill,ar_12:7,w_800,f_auto,q_auto`; no crop: `c_fill,g_auto,ar_12:7,f_auto,q_auto,w_800`). No Vercel image optimisation.
 - Icons: lucide-react (no emoji in the UI).
 - Excel import: SheetJS (`xlsx` 0.20.3 from cdn.sheetjs.com) parsed in the browser, rows POSTed as JSON.
 - Hosting: Vercel project `toynation`; GitHub `toynation9595/Toynationorder` (branch main). One Neon DB (dev and prod share it).
@@ -52,8 +52,8 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 - order_items: id, order_id, product_code, barcode (null only for pre-barcode orders), product_name (shown name snapshot), unit, qty, rate, amount, packed (bool), packed_qty (null)
 - cart_items: (user_id, barcode) PK, qty, updated_at — retailers' saved carts
 - settings: key/value — `last_import_at`
-- banners: id, image_public_id, label (null), title (≤ 40), link_text, link_type ('category'|'product'|'search'), link_value (slug / barcode / search text), color ('orange'|'pink'|'teal'|'purple'|'amber'), starts_at / ends_at (date null), is_active, sort_order, created_at, updated_at
-- Seed (`npm run db:seed`): owner from OWNER_MOBILE/OWNER_PIN. Migrations 0000–0011 in /drizzle.
+- banners: id, image_public_id, crop_x / crop_y / crop_w / crop_h (int null; original-image pixels), label (null), title (≤ 40), link_text, link_type ('category'|'product'|'search'), link_value (slug / barcode / search text), color ('orange'|'pink'|'teal'|'purple'|'amber'), starts_at / ends_at (date null), is_active, sort_order, created_at, updated_at
+- Seed (`npm run db:seed`): owner from OWNER_MOBILE/OWNER_PIN. Migrations 0000–0012 in /drizzle.
 
 ## ERP stock import (/admin/import, app/api/admin/import, lib/erp-import.ts)
 - .xlsx, first sheet; skip first 4 rows; columns by position (0-based): 0 Code, 1 Product Name, 2 Unit, 3 Current Stock, 12 Sales Price, 15 Rec.Date (`06-Sep-26`), 23 Barcode. Never store any other column.
@@ -105,7 +105,7 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 ## Banners (lib/banner-presets.ts, lib/banners.ts, app/admin/banners, components/BannerCard.tsx + BannerSlider.tsx)
 - Public slider shows banners with is_active and today (Asia/Kolkata, `todayIST()`) within starts_at..ends_at (nulls open), by sort_order. Card: 12:7 photo, label in preset colour, title, link text + arrow; whole card links to `bannerHref()` (category → /products?category=slug, product → /products/{barcode}, search → /products?q=).
 - 2+: auto-rotate 3.5 s, slide transition, dots, swipe, pause on hover; all slides rendered in one row (equal height). 1: static. 0: default "Browse {count}+ products" card → /products.
-- Admin → Banners: list (thumbnail, title, status Live / Scheduled / Off / Expired via `bannerStatus()`, dates, ▲▼ reorder, active switch, edit, delete — also deletes the photo from Cloudinary). /admin/banners/new and /admin/banners/[id]: upload (required), label, title, link text, link type + value (category dropdown / barcode with lookup / search text), colour presets, Show from / until, active; live preview. A replaced photo is deleted from Cloudinary; unsaved uploads are discarded on replace/cancel.
+- Admin → Banners: list (thumbnail, title, status Live / Scheduled / Off / Expired via `bannerStatus()`, dates, ▲▼ reorder, active switch, edit, delete — also deletes the photo from Cloudinary). /admin/banners/new and /admin/banners/[id]: upload (required; hint "Landscape photo, product in the centre, no text in the photo"; widget `cropping: true`, 12:7, no skip, `croppingCoordinatesMode: 'custom'` → saves crop_x/y/w/h), "Adjust crop" (react-easy-crop on the original image, 12:7, no re-upload; saved with the form), label, title, link text, link type + value (category dropdown / barcode with lookup / search text), colour presets, Show from / until, active; live preview. A replaced photo is deleted from Cloudinary; unsaved uploads are discarded on replace/cancel.
 - Every banner write revalidates / and /admin/banners.
 
 ## Pages

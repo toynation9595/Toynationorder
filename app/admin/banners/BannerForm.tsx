@@ -3,8 +3,9 @@
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Check, Upload } from "lucide-react";
+import { Check, Crop, Upload } from "lucide-react";
 import BannerCard from "@/components/BannerCard";
+import CropDialog from "./CropDialog";
 import { IMAGE_FORMATS } from "@/lib/images";
 import {
   BANNER_COLORS,
@@ -33,6 +34,7 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
   const [lookup, setLookup] = useState<string | null>(null);
   const [looking, startLookup] = useTransition();
   const imgRef = useRef(initial.imagePublicId);
+  const [cropping, setCropping] = useState(false);
 
   const set = <K extends keyof BannerInput>(k: K, val: BannerInput[K]) => setV((p) => ({ ...p, [k]: val }));
 
@@ -46,6 +48,11 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
         folder: BANNER_FOLDER,
         multiple: false,
         maxFiles: 1,
+        cropping: true,
+        croppingAspectRatio: 12 / 7,
+        showSkipCropButton: false,
+        croppingCoordinatesMode: "custom",
+        croppingShowDimensions: true,
         resourceType: "image",
         sources: ["local", "camera", "url"],
         clientAllowedFormats: [...IMAGE_FORMATS],
@@ -68,11 +75,17 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
         }
         if (result?.event === "success") {
           const next = result.info.public_id;
+          // custom coordinates: [[x, y, w, h]] in original-image pixels
+          const c = (result.info as { coordinates?: { custom?: number[][] } }).coordinates?.custom?.[0];
+          const crop =
+            c && c.length === 4
+              ? { cropX: Math.round(c[0]), cropY: Math.round(c[1]), cropW: Math.round(c[2]), cropH: Math.round(c[3]) }
+              : { cropX: null, cropY: null, cropW: null, cropH: null };
           // An earlier unsaved upload from this form is no longer needed.
           const prev = imgRef.current;
           if (prev && prev !== initial.imagePublicId) void discardUpload(prev);
           imgRef.current = next;
-          setV((p) => ({ ...p, imagePublicId: next }));
+          setV((p) => ({ ...p, imagePublicId: next, ...crop }));
         }
       }
     );
@@ -110,14 +123,34 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
       <Script src="https://upload-widget.cloudinary.com/latest/global/all.js" strategy="afterInteractive" onReady={() => setReady(true)} />
 
+      {cropping && v.imagePublicId && (
+        <CropDialog
+          publicId={v.imagePublicId}
+          crop={v}
+          onClose={() => setCropping(false)}
+          onApply={(c) => {
+            setV((p) => ({ ...p, ...c }));
+            setCropping(false);
+          }}
+        />
+      )}
+
       <form onSubmit={submit} className="card space-y-4 p-5">
         <div>
           <span className="label">Photo *</span>
-          <button type="button" onClick={openWidget} disabled={!ready} className="btn-outline">
-            <Upload className="h-4 w-4" aria-hidden />
-            {!ready ? "Loading…" : v.imagePublicId ? "Replace photo" : "Upload photo"}
-          </button>
-          <p className="mt-1 text-xs text-gray-500">Cropped to 12:7 automatically. JPG, PNG, WebP or GIF, up to 10 MB.</p>
+          <p className="mb-2 text-sm text-gray-600">Landscape photo, product in the centre, no text in the photo</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={openWidget} disabled={!ready} className="btn-outline">
+              <Upload className="h-4 w-4" aria-hidden />
+              {!ready ? "Loading…" : v.imagePublicId ? "Replace photo" : "Upload photo"}
+            </button>
+            {v.imagePublicId && (
+              <button type="button" onClick={() => setCropping(true)} className="btn-outline">
+                <Crop className="h-4 w-4" aria-hidden /> Adjust crop
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-gray-500">You choose the 12:7 crop after picking the photo. JPG, PNG, WebP or GIF, up to 10 MB.</p>
         </div>
 
         <div>
@@ -244,7 +277,7 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
         <div className="mb-2 text-sm font-semibold text-gray-700">Preview</div>
         <div className="rounded-3xl bg-brand p-5 lg:sticky lg:top-4">
           <BannerCard
-            imageUrl={v.imagePublicId ? bannerImageUrl(v.imagePublicId) : null}
+            imageUrl={v.imagePublicId ? bannerImageUrl(v.imagePublicId, v) : null}
             label={v.label.trim() || null}
             title={v.title.trim() || "Banner title"}
             linkText={v.linkText.trim()}

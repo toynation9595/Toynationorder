@@ -30,7 +30,7 @@ export async function getLiveBanners(): Promise<SlideData[]> {
   return rows.map((b) => ({
     id: b.id,
     href: bannerHref(b.linkType, b.linkValue),
-    imageUrl: bannerImageUrl(b.imagePublicId),
+    imageUrl: bannerImageUrl(b.imagePublicId, b),
     label: b.label,
     title: b.title,
     linkText: b.linkText,

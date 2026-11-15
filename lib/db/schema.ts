@@ -155,6 +155,11 @@ export const settings = pgTable("settings", {
 export const banners = pgTable("banners", {
   id: serial("id").primaryKey(),
   imagePublicId: text("image_public_id").notNull(), // Cloudinary, folder toy-nation/banners
+  // Owner-chosen 12:7 crop in original-image pixels (null → c_fill,g_auto)
+  cropX: integer("crop_x"),
+  cropY: integer("crop_y"),
+  cropW: integer("crop_w"),
+  cropH: integer("crop_h"),
   label: text("label"),
   title: text("title").notNull(),
   linkText: text("link_text").notNull().default(""),

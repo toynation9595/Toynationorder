@@ -23,6 +23,10 @@ function done() {
 
 export type BannerInput = {
   imagePublicId: string;
+  cropX: number | null;
+  cropY: number | null;
+  cropW: number | null;
+  cropH: number | null;
   label: string;
   title: string;
   linkText: string;
@@ -48,9 +52,16 @@ function clean(input: BannerInput) {
   if (!linkValue) return { error: "Choose where the banner links to." };
   if (!BANNER_COLORS.includes(input.color)) return { error: "Choose a colour." };
   if (startsAt && endsAt && endsAt < startsAt) return { error: "“Show until” must be on or after “Show from”." };
+  // Crop: all four non-negative integers (w/h > 0), else none (smart crop).
+  const nums = [input.cropX, input.cropY, input.cropW, input.cropH];
+  const okCrop = nums.every((n) => Number.isInteger(n) && (n as number) >= 0) && input.cropW! > 0 && input.cropH! > 0;
   return {
     values: {
       imagePublicId: input.imagePublicId,
+      cropX: okCrop ? input.cropX : null,
+      cropY: okCrop ? input.cropY : null,
+      cropW: okCrop ? input.cropW : null,
+      cropH: okCrop ? input.cropH : null,
       label: input.label.trim() || null,
       title,
       linkText: input.linkText.trim(),
