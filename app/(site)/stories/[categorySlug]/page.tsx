@@ -9,10 +9,11 @@ export const metadata = { title: "Stories – Toy Nation" };
 
 export default async function StoryPage({ params }: PageProps<"/stories/[categorySlug]">) {
   const slug = decodeURIComponent((await params).categorySlug);
-  const cat = (await getActiveCategories()).find((c) => c.slug === slug);
-  if (!cat) notFound();
-  const products = await storyProducts(cat.id);
-  const gridHref = `/products?category=${encodeURIComponent(cat.slug)}`;
+  const all = slug === "all"; // the "All" bubble: every product
+  const cat = all ? null : (await getActiveCategories()).find((c) => c.slug === slug);
+  if (!all && !cat) notFound();
+  const products = await storyProducts(cat?.id);
+  const gridHref = cat ? `/products?category=${encodeURIComponent(cat.slug)}` : "/products";
   if (products.length === 0) redirect(gridHref);
-  return <StoryViewer categoryName={cat.name} gridHref={gridHref} products={products} />;
+  return <StoryViewer categoryName={cat?.name ?? "All products"} gridHref={gridHref} products={products} />;
 }

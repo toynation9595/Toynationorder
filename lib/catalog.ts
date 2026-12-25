@@ -210,10 +210,10 @@ export async function listProducts(opts: ListOptions): Promise<{
   return { products: rows.map((r) => r.product), total, page, pageSize, priceType };
 }
 
-/** Every listed product of a category, newest first — the full-screen story view. */
-export async function storyProducts(categoryId: number): Promise<PublicProduct[]> {
+/** Every listed product (of one category, or all), newest first — the full-screen story view. */
+export async function storyProducts(categoryId?: number): Promise<PublicProduct[]> {
   const rows = await queryPublicProducts({
-    where: eq(products.categoryId, categoryId),
+    where: categoryId === undefined ? undefined : eq(products.categoryId, categoryId),
     orderBy: [sql`${products.lastReceived} desc nulls last`, asc(shownNameSql), asc(products.barcode)],
   });
   return rows.map((r) => r.product);

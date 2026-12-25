@@ -5,17 +5,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cldUrl } from "@/lib/images";
-import type { PublicCategory } from "@/lib/catalog";
+import type { PublicCategory, PublicProduct } from "@/lib/catalog";
 
 const RINGS = ["border-tn-orange", "border-tn-pink", "border-tn-teal", "border-brand", "border-tn-yellow"];
 const ARROW =
   "absolute top-10 z-10 hidden h-10 w-10 items-center justify-center rounded-full bg-white text-brand shadow-[0_2px_12px_rgba(61,44,110,0.25)] outline-none hover:bg-brand-light focus-visible:ring-4 focus-visible:ring-brand/30 md:flex";
 
 /**
- * Home page row of round bubbles, one per active category (same list as the products page filter).
+ * Home page row of round bubbles: "All" (every product, with the newest arrival's photo), then one per
+ * active category (same list as the products page filter).
  * In-stock categories open their story; the others have a grey ring and open the category grid.
  */
-export default function StoryBubbles({ cats }: { cats: PublicCategory[] }) {
+export default function StoryBubbles({ cats, newest }: { cats: PublicCategory[]; newest: PublicProduct | null }) {
   const row = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState({ left: false, right: false });
 
@@ -38,6 +39,24 @@ export default function StoryBubbles({ cats }: { cats: PublicCategory[] }) {
 
   if (cats.length === 0) return null;
 
+  const bubbles = [
+    ...(newest
+      ? [{ key: "all", name: "All", label: "All products story", href: "/stories/all", ring: "border-brand-dark", image: newest.image, gif: newest.imageGif }]
+      : []),
+    ...cats.map((c, i) => {
+      const story = c.count > 0;
+      return {
+        key: String(c.id),
+        name: c.name,
+        label: story ? `${c.name} story` : c.name,
+        href: story ? `/stories/${c.slug}` : `/products?category=${c.slug}`,
+        ring: story ? RINGS[i % RINGS.length] : "border-gray-300",
+        image: c.bubbleImage,
+        gif: c.bubbleImageGif,
+      };
+    }),
+  ];
+
   function scroll(dir: 1 | -1) {
     const el = row.current;
     if (!el) return;
@@ -54,40 +73,35 @@ export default function StoryBubbles({ cats }: { cats: PublicCategory[] }) {
             ref={row}
             className="flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {cats.map((c, i) => {
-              const story = c.count > 0;
-              return (
-                <li key={c.id} className="w-20 shrink-0 snap-start md:w-24">
-                  <Link
-                    href={story ? `/stories/${c.slug}` : `/products?category=${c.slug}`}
-                    aria-label={story ? `${c.name} story` : c.name}
-                    className="group block rounded-xl text-center outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
+            {bubbles.map((b) => (
+              <li key={b.key} className="w-20 shrink-0 snap-start md:w-24">
+                <Link
+                  href={b.href}
+                  aria-label={b.label}
+                  className="group block rounded-xl text-center outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
+                >
+                  <span
+                    className={`mx-auto flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border-[3px] bg-white p-1 ${b.ring}`}
                   >
-                    <span
-                      className={`mx-auto flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border-[3px] bg-white p-1 ${
-                        story ? RINGS[i % RINGS.length] : "border-gray-300"
-                      }`}
-                    >
-                      {c.bubbleImage ? (
-                        <img
-                          src={cldUrl(c.bubbleImage, 400, c.bubbleImageGif)}
-                          alt=""
-                          loading="lazy"
-                          className="h-full w-full rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center rounded-full bg-brand-light font-heading text-3xl font-semibold uppercase text-brand">
-                          {c.name.trim().charAt(0)}
-                        </span>
-                      )}
-                    </span>
-                    <span className="mt-1.5 line-clamp-2 break-words text-xs font-medium capitalize leading-tight text-gray-800 group-hover:text-brand">
-                      {c.name.toLowerCase()}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
+                    {b.image ? (
+                      <img
+                        src={cldUrl(b.image, 400, b.gif)}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center rounded-full bg-brand-light font-heading text-3xl font-semibold uppercase text-brand">
+                        {b.name.trim().charAt(0)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1.5 line-clamp-2 break-words text-xs font-medium capitalize leading-tight text-gray-800 group-hover:text-brand">
+                    {b.name.toLowerCase()}
+                  </span>
+                </Link>
+              </li>
+            ))}
           </ul>
           {more.right && (
             <div

@@ -84,7 +84,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <StoryBubbles cats={cats} />
+      <StoryBubbles cats={cats} newest={featured[0] ?? null} />
 
       {cats.length > 0 && (
         <section className="bg-brand-light/50">
