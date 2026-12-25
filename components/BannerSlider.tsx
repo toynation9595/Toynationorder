@@ -76,7 +76,7 @@ export default function BannerSlider({ slides, countLabel }: { slides: SlideData
           style={{ transform: `translateX(-${index * 100}%)` }}
         >
           {slides.map((s, i) => (
-            <div key={s.id} className="w-full shrink-0" aria-hidden={i !== index} inert={i !== index}>
+            <div key={s.id} className="w-full min-w-full shrink-0" aria-hidden={i !== index} inert={i !== index}>
               <BannerCard {...s} />
             </div>
           ))}

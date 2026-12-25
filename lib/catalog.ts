@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db, products, productImages, categories } from "@/lib/db";
 import { getPriceType } from "@/lib/auth";
-import { priceFor } from "@/lib/pricing";
+import { priceFor, type PriceType } from "@/lib/pricing";
 import { availableSql } from "@/lib/stock";
 import { shownName } from "@/lib/productName";
+import { pageCount } from "@/lib/paging";
 
 /** Product as sent to the browser: ONE price field only, decided by the server. Keyed by barcode. */
 export type PublicProduct = {
@@ -30,7 +31,7 @@ export const shownNameSql = sql<string>`coalesce(
   btrim(${products.erpName})
 )`;
 
-export type PublicCategory = { id: number; name: string; slug: string; count: number; image: string | null; imageGif: boolean };
+export type PublicCategory = { id: number; name: string; slug: string; count: number; image: string | null; imageGif: boolean; bubbleImage: string | null; bubbleImageGif: boolean };
 
 /*
  * Primary image of the first visible, in-stock product (by name) in the category that has an image.
@@ -51,6 +52,15 @@ const categoryImageGif = sql<boolean>`coalesce((
   order by coalesce(p2.display_name, p2.erp_name), p2.barcode, pi.is_primary desc, pi.sort_order
   limit 1
 ), false)`;
+
+/** Story bubble photo: like categoryImage, but falls back to an out-of-stock product's photo. */
+const bubbleImage = (field: "pi.public_id" | "pi.format = 'gif'") => sql.raw(`(
+  select ${field} from products p2
+  join product_images pi on pi.barcode = p2.barcode
+  where p2.category_id = "categories"."id" and p2.is_visible
+  order by p2.in_stock desc, coalesce(p2.display_name, p2.erp_name), p2.barcode, pi.is_primary desc, pi.sort_order
+  limit 1
+)`);
 
 /** Visible product with available stock, in an active category (or uncategorised). */
 const listable = and(
@@ -145,6 +155,7 @@ export function productSearch(q: string): SQL {
   )!;
 }
 
+/** Active categories in their admin order: products page filter, home bubbles and tiles, stories. */
 export async function getActiveCategories(): Promise<PublicCategory[]> {
   return db
     .select({
@@ -154,6 +165,8 @@ export async function getActiveCategories(): Promise<PublicCategory[]> {
       count: count(products.id),
       image: categoryImage,
       imageGif: categoryImageGif,
+      bubbleImage: sql<string | null>`${bubbleImage("pi.public_id")}`,
+      bubbleImageGif: sql<boolean>`coalesce(${bubbleImage("pi.format = 'gif'")}, false)`,
     })
     .from(categories)
     .leftJoin(
@@ -165,8 +178,18 @@ export async function getActiveCategories(): Promise<PublicCategory[]> {
     .orderBy(asc(categories.sortOrder), asc(categories.id));
 }
 
-export async function listProducts(opts: { q?: string; categoryId?: number; page?: number; pageSize?: number }) {
-  const pageSize = opts.pageSize ?? 24;
+type ListOptions = { q?: string; categoryId?: number; page?: number };
+const LIST_PAGE_SIZE = 24;
+
+/** One catalogue page; a page past the end returns the last page (see `page` in the result). */
+export async function listProducts(opts: ListOptions): Promise<{
+  products: PublicProduct[];
+  total: number;
+  page: number;
+  pageSize: number;
+  priceType: PriceType;
+}> {
+  const pageSize = LIST_PAGE_SIZE;
   const page = Math.max(1, opts.page ?? 1);
   const conds: SQL[] = [];
   if (opts.q) conds.push(productSearch(opts.q));
@@ -182,7 +205,9 @@ export async function listProducts(opts: { q?: string; categoryId?: number; page
     queryPublicProducts({ where, limit: pageSize, offset: (page - 1) * pageSize }),
     getPriceType(),
   ]);
-  return { products: rows.map((r) => r.product), total, pages: Math.max(1, Math.ceil(total / pageSize)), priceType };
+  const pages = pageCount(total, pageSize);
+  if (page > pages) return listProducts({ ...opts, page: pages });
+  return { products: rows.map((r) => r.product), total, page, pageSize, priceType };
 }
 
 /** Every listed product of a category, newest first — the full-screen story view. */

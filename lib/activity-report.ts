@@ -2,6 +2,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { db, type ActivityType } from "@/lib/db";
 import { shownName } from "@/lib/productName";
+import { clampPage } from "@/lib/paging";
 
 /*
  * Read side of activity tracking (Admin → Activity). Raw SQL with explicit aliases; timestamps come
@@ -206,18 +207,20 @@ export type TimelineEvent = {
 
 const TIMELINE_PAGE = 50;
 
-export async function retailerTimeline(userId: number, page: number) {
+/** `requestedPage` is the raw ?page= value; the result says which page it became. */
+export async function retailerTimeline(userId: number, requestedPage: unknown) {
   const where = sql`e.user_id = ${userId} and e.created_at >= now() - interval '90 days'`;
-  const [[{ total }], rows] = await Promise.all([
-    many<{ total: number }>(sql`select count(*)::int as total from activity_events e where ${where}`),
-    many<Omit<TimelineEvent, "product"> & { display_name: string | null; erp_name: string | null }>(sql`
+  const [{ total }] = await many<{ total: number }>(
+    sql`select count(*)::int as total from activity_events e where ${where}`
+  );
+  const page = clampPage(requestedPage, total, TIMELINE_PAGE);
+  const rows = await many<Omit<TimelineEvent, "product"> & { display_name: string | null; erp_name: string | null }>(sql`
       select e.id, e.type, e.data, e.device, ${ms("e.created_at")} as at, p.display_name, p.erp_name
       from activity_events e
       left join products p on p.barcode = e.data->>'barcode'
       where ${where}
       order by e.created_at desc, e.id desc
-      limit ${TIMELINE_PAGE} offset ${(page - 1) * TIMELINE_PAGE}`),
-  ]);
+      limit ${TIMELINE_PAGE} offset ${(page - 1) * TIMELINE_PAGE}`);
   const events: TimelineEvent[] = rows.map((r) => ({
     id: r.id,
     type: r.type,
@@ -226,5 +229,5 @@ export async function retailerTimeline(userId: number, page: number) {
     at: r.at,
     product: r.erp_name ? shownName(r.display_name, r.erp_name) : null,
   }));
-  return { events, pages: Math.max(1, Math.ceil(total / TIMELINE_PAGE)) };
+  return { events, total, page, pageSize: TIMELINE_PAGE };
 }

@@ -45,7 +45,7 @@ export default async function HomePage() {
         {DOTS.map((d) => (
           <span key={d.cls} className={`tn-float absolute rounded-full ${d.cls}`} style={{ animationDelay: d.delay }} aria-hidden />
         ))}
-        <div className="relative mx-auto grid max-w-7xl gap-8 px-4 pb-10 pt-8 md:py-12 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-16">
+        <div className="relative mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 pb-10 pt-8 md:py-12 lg:grid-cols-2 lg:items-center lg:gap-12 lg:py-16">
           <div className="text-center lg:text-left">
             <h1 className="tn-rise text-4xl font-semibold leading-tight md:text-5xl">Toys & seasonal goods, wholesale</h1>
             <p className="tn-rise mt-3 text-lg text-white/85" style={{ animationDelay: "0.12s" }}>
@@ -62,7 +62,7 @@ export default async function HomePage() {
               )}
             </div>
           </div>
-          <div className="mx-auto w-full max-w-md lg:max-w-lg">
+          <div className="mx-auto w-full min-w-0 max-w-md lg:max-w-lg">
             <BannerSlider slides={slides} countLabel={countLabel} />
           </div>
         </div>
@@ -84,7 +84,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <StoryBubbles cats={cats.filter((c) => c.count > 0)} />
+      <StoryBubbles cats={cats} />
 
       {cats.length > 0 && (
         <section className="bg-brand-light/50">

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Pagination from "@/components/Pagination";
 import { requireOwner } from "@/lib/auth";
 import { retailerHeader, retailerTimeline, type TimelineEvent } from "@/lib/activity-report";
 import { formatDate, formatINR, formatTime, orderLabel, timeAgo } from "@/lib/format";
@@ -34,9 +35,9 @@ export default async function RetailerTimelinePage({ params, searchParams }: Pag
   const { userId } = await params;
   if (!/^\d{1,9}$/.test(userId)) notFound();
   const id = Number(userId);
-  const page = Math.max(1, Math.floor(Number((await searchParams).page)) || 1);
+  const requested = (await searchParams).page;
 
-  const [r, { events, pages }] = await Promise.all([retailerHeader(id), retailerTimeline(id, page)]);
+  const [r, { events, total, page, pageSize }] = await Promise.all([retailerHeader(id), retailerTimeline(id, requested)]);
   if (!r) notFound();
 
   const days: { day: string; events: TimelineEvent[] }[] = [];
@@ -63,7 +64,7 @@ export default async function RetailerTimelinePage({ params, searchParams }: Pag
       </div>
 
       {days.length === 0 && <div className="card p-10 text-center text-gray-500">No activity in the last 90 days.</div>}
-      <div className="space-y-5">
+      <div id="list" className="scroll-mt-4 space-y-5">
         {days.map((g) => (
           <section key={g.day}>
             <h2 className="mb-2 text-sm font-semibold text-gray-600">{g.day}</h2>
@@ -89,13 +90,7 @@ export default async function RetailerTimelinePage({ params, searchParams }: Pag
         ))}
       </div>
 
-      {pages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={`/admin/activity/${id}?page=${page - 1}`} className="btn-outline">← Newer</Link>}
-          <span className="text-gray-500">Page {page} of {pages}</span>
-          {page < pages && <Link href={`/admin/activity/${id}?page=${page + 1}`} className="btn-outline">Older →</Link>}
-        </div>
-      )}
+      <Pagination page={page} total={total} pageSize={pageSize} noun="events" href={(n) => `/admin/activity/${id}?page=${n}`} />
     </div>
   );
 }

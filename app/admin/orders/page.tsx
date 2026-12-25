@@ -3,6 +3,8 @@ import { and, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import { db, orders, orderItems, ORDER_STATUSES } from "@/lib/db";
 import { formatDateTime, formatINR, orderLabel } from "@/lib/format";
 import StatusBadge from "@/components/StatusBadge";
+import Pagination from "@/components/Pagination";
+import { clampPage } from "@/lib/paging";
 
 export const metadata = { title: "Orders – Toy Nation Admin" };
 
@@ -12,7 +14,6 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const status = typeof sp.status === "string" && (ORDER_STATUSES as readonly string[]).includes(sp.status) ? sp.status : "";
-  const page = Math.max(1, Number(sp.page) || 1);
 
   const conds: SQL[] = [];
   if (status) conds.push(eq(orders.status, status as (typeof ORDER_STATUSES)[number]));
@@ -27,32 +28,30 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
   }
   const where = conds.length ? and(...conds) : undefined;
 
-  const [[{ total }], rows] = await Promise.all([
-    db.select({ total: count() }).from(orders).where(where),
-    db
-      .select({
-        id: orders.id,
-        orderNo: orders.orderNo,
-        customerName: orders.customerName,
-        shopName: orders.shopName,
-        mobile: orders.mobile,
-        city: orders.city,
-        priceType: orders.priceType,
-        status: orders.status,
-        total: orders.total,
-        createdAt: orders.createdAt,
-        packedAt: orders.packedAt,
-        packedBy: sql<string | null>`(select u.name from users u where u.id = "orders"."packed_by")`,
-        items: sql<number>`(select count(*)::int from ${orderItems} where ${orderItems.orderId} = ${orders.id})`,
-      })
-      .from(orders)
-      .where(where)
-      .orderBy(desc(orders.createdAt))
-      .limit(PAGE_SIZE)
-      .offset((page - 1) * PAGE_SIZE),
-  ]);
+  const [{ total }] = await db.select({ total: count() }).from(orders).where(where);
+  const page = clampPage(sp.page, total, PAGE_SIZE);
+  const rows = await db
+    .select({
+      id: orders.id,
+      orderNo: orders.orderNo,
+      customerName: orders.customerName,
+      shopName: orders.shopName,
+      mobile: orders.mobile,
+      city: orders.city,
+      priceType: orders.priceType,
+      status: orders.status,
+      total: orders.total,
+      createdAt: orders.createdAt,
+      packedAt: orders.packedAt,
+      packedBy: sql<string | null>`(select u.name from users u where u.id = "orders"."packed_by")`,
+      items: sql<number>`(select count(*)::int from ${orderItems} where ${orderItems.orderId} = ${orders.id})`,
+    })
+    .from(orders)
+    .where(where)
+    .orderBy(desc(orders.createdAt))
+    .limit(PAGE_SIZE)
+    .offset((page - 1) * PAGE_SIZE);
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const href = (o: { status?: string; page?: number }) => {
     const p = new URLSearchParams();
     const s = o.status ?? status;
@@ -89,7 +88,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
         <span className="ml-auto self-center text-sm text-gray-500">{total} orders</span>
       </div>
 
-      <div className="card overflow-x-auto">
+      <div id="list" className="card scroll-mt-4 overflow-x-auto">
         <table className="w-full min-w-[860px] text-left text-sm">
           <thead className="bg-gray-50 text-xs uppercase text-gray-500">
             <tr>
@@ -138,13 +137,7 @@ export default async function AdminOrdersPage({ searchParams }: PageProps<"/admi
         </table>
       </div>
 
-      {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={href({ page: page - 1 })} className="btn-outline">← Prev</Link>}
-          <span className="text-gray-500">Page {page} of {pages}</span>
-          {page < pages && <Link href={href({ page: page + 1 })} className="btn-outline">Next →</Link>}
-        </div>
-      )}
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} noun="orders" href={(n) => href({ page: n })} />
     </div>
   );
 }

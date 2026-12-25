@@ -1,47 +1,111 @@
 /* eslint-disable @next/next/no-img-element */
+"use client";
+
 import Link from "next/link";
-import { ToyBrick } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cldUrl } from "@/lib/images";
 import type { PublicCategory } from "@/lib/catalog";
 
 const RINGS = ["border-tn-orange", "border-tn-pink", "border-tn-teal", "border-brand", "border-tn-yellow"];
+const ARROW =
+  "absolute top-10 z-10 hidden h-10 w-10 items-center justify-center rounded-full bg-white text-brand shadow-[0_2px_12px_rgba(61,44,110,0.25)] outline-none hover:bg-brand-light focus-visible:ring-4 focus-visible:ring-brand/30 md:flex";
 
-/** Home page row of round category bubbles; each opens the category's story. */
+/**
+ * Home page row of round bubbles, one per active category (same list as the products page filter).
+ * In-stock categories open their story; the others have a grey ring and open the category grid.
+ */
 export default function StoryBubbles({ cats }: { cats: PublicCategory[] }) {
+  const row = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const update = () => {
+      const left = el.scrollLeft > 4;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    const resize = new ResizeObserver(update); // also reports once on observe
+    resize.observe(el);
+    el.addEventListener("scroll", update, { passive: true });
+    return () => {
+      resize.disconnect();
+      el.removeEventListener("scroll", update);
+    };
+  }, [cats.length]);
+
   if (cats.length === 0) return null;
+
+  function scroll(dir: 1 | -1) {
+    const el = row.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: reduce ? "auto" : "smooth" });
+  }
+
   return (
     <section className="bg-white">
       <div className="mx-auto max-w-7xl px-4 pb-6 pt-8 md:pt-10">
         <h2 className="mb-3 text-2xl font-semibold text-brand-dark">Browse as stories</h2>
-        <ul className="-mx-4 flex gap-4 overflow-x-auto px-4 pb-2 pt-1">
-          {cats.map((c, i) => (
-            <li key={c.id} className="w-20 shrink-0 md:w-24">
-              <Link
-                href={`/stories/${c.slug}`}
-                aria-label={`${c.name} story`}
-                className="group block rounded-xl text-center outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
-              >
-                <span
-                  className={`mx-auto flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border-[3px] bg-white p-1 ${RINGS[i % RINGS.length]}`}
-                >
-                  {c.image ? (
-                    <img
-                      src={cldUrl(c.image, 400, c.imageGif)}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <ToyBrick className="h-8 w-8 text-brand/40" aria-hidden />
-                  )}
-                </span>
-                <span className="mt-1.5 line-clamp-2 text-xs font-medium capitalize leading-tight text-gray-800 group-hover:text-brand">
-                  {c.name.toLowerCase()}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="relative -mx-4">
+          <ul
+            ref={row}
+            className="flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {cats.map((c, i) => {
+              const story = c.count > 0;
+              return (
+                <li key={c.id} className="w-20 shrink-0 snap-start md:w-24">
+                  <Link
+                    href={story ? `/stories/${c.slug}` : `/products?category=${c.slug}`}
+                    aria-label={story ? `${c.name} story` : c.name}
+                    className="group block rounded-xl text-center outline-none focus-visible:ring-4 focus-visible:ring-brand/30"
+                  >
+                    <span
+                      className={`mx-auto flex aspect-square w-full items-center justify-center overflow-hidden rounded-full border-[3px] bg-white p-1 ${
+                        story ? RINGS[i % RINGS.length] : "border-gray-300"
+                      }`}
+                    >
+                      {c.bubbleImage ? (
+                        <img
+                          src={cldUrl(c.bubbleImage, 400, c.bubbleImageGif)}
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center rounded-full bg-brand-light font-heading text-3xl font-semibold uppercase text-brand">
+                          {c.name.trim().charAt(0)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-1.5 line-clamp-2 break-words text-xs font-medium capitalize leading-tight text-gray-800 group-hover:text-brand">
+                      {c.name.toLowerCase()}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {more.right && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white to-transparent md:hidden"
+            />
+          )}
+          {more.left && (
+            <button type="button" onClick={() => scroll(-1)} aria-label="Previous categories" className={`${ARROW} left-1`}>
+              <ChevronLeft className="h-6 w-6" aria-hidden />
+            </button>
+          )}
+          {more.right && (
+            <button type="button" onClick={() => scroll(1)} aria-label="More categories" className={`${ARROW} right-1`}>
+              <ChevronRight className="h-6 w-6" aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

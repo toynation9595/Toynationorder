@@ -6,6 +6,8 @@ import { cleanName, shownName } from "@/lib/productName";
 import { availableSql, reservedSql } from "@/lib/stock";
 import ProductsTable, { type AdminProduct } from "./ProductsTable";
 import LiveSearch from "@/components/LiveSearch";
+import Pagination from "@/components/Pagination";
+import { clampPage } from "@/lib/paging";
 
 export const metadata = { title: "Products – Toy Nation Admin" };
 
@@ -21,7 +23,6 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const f = typeof sp.f === "string" ? sp.f : "";
-  const page = Math.max(1, Number(sp.page) || 1);
 
   const hasImage = exists(
     db.select({ x: productImages.id }).from(productImages).where(eq(productImages.barcode, products.barcode))
@@ -33,8 +34,9 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
   if (f === "out") conds.push(eq(products.inStock, false));
   const where = conds.length ? and(...conds) : undefined;
 
-  const [[{ total }], rows, cats] = await Promise.all([
-    db.select({ total: count() }).from(products).where(where),
+  const [{ total }] = await db.select({ total: count() }).from(products).where(where);
+  const page = clampPage(sp.page, total, PAGE_SIZE);
+  const [rows, cats] = await Promise.all([
     db
       .select({
         barcode: products.barcode,
@@ -75,7 +77,6 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
     images: imgs.filter((i) => i.barcode === r.barcode).map(({ id, publicId, isPrimary }) => ({ id, publicId, isPrimary })),
   }));
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const qs = (o: Record<string, string | number>) => {
     const p = new URLSearchParams();
     const merged = { q, f, page, ...o };
@@ -106,20 +107,16 @@ export default async function AdminProductsPage({ searchParams }: PageProps<"/ad
         <span className="ml-auto self-center text-sm text-gray-500">{total} products</span>
       </div>
 
-      <ProductsTable
-        products={list}
-        categories={cats}
-        cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? ""}
-        apiKey={process.env.CLOUDINARY_API_KEY ?? ""}
-      />
+      <div id="list" className="scroll-mt-4">
+        <ProductsTable
+          products={list}
+          categories={cats}
+          cloudName={process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ?? ""}
+          apiKey={process.env.CLOUDINARY_API_KEY ?? ""}
+        />
+      </div>
 
-      {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-          {page > 1 && <Link href={qs({ page: page - 1 })} className="btn-outline">← Prev</Link>}
-          <span className="text-gray-500">Page {page} of {pages}</span>
-          {page < pages && <Link href={qs({ page: page + 1 })} className="btn-outline">Next →</Link>}
-        </div>
-      )}
+      <Pagination page={page} total={total} pageSize={PAGE_SIZE} noun="products" href={(n) => qs({ page: n })} />
     </div>
   );
 }

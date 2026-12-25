@@ -78,6 +78,7 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 
 ## Catalogue (lib/catalog.ts)
 - ONE query builder `queryPublicProducts()` for home, /products, search, product page, cart and checkout; returns `available` as a number and one `price`.
+- Pagination: components/Pagination.tsx + lib/paging.ts on /products (24 per page), Admin → Orders / Products and the activity timeline. ?page=N keeps the filters (category/search changes reset it); out-of-range → first/last page. Links end in `#list`, so each paginated list needs id="list".
 - Product card: image (GIF → first frame), name (2 lines), barcode, unit, "Stock: n", price, QtyStepper (Add / − qty + capped at available; "Max n available"; "Out of stock" at 0).
 - Product page: gallery (GIFs animate), description, stock, large QtyStepper. Cart page: "You may also like" row (same categories, fallback newest; excludes cart items).
 
@@ -112,10 +113,11 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 - Home (app/(site)/page.tsx, force-dynamic), in order:
   1. Hero (purple): lg+ two columns — left headline "Toys & seasonal goods, wholesale", subtext with {count}+, "Browse products" (yellow) + "Retailer login" (outline, only when logged out); right BannerSlider. Mobile: text then slider. Staggered slide-up entrance + floating confetti dots (`.tn-rise` / `.tn-float` in globals.css, off for prefers-reduced-motion).
   2. Selling points band (white, bottom border; 4 in a row / 2×2 mobile): Home delivery, Wholesale rates, Live stock, {count}+ products. These appear only here.
-  3. Browse as stories (white; round category bubbles → /stories/{slug}) → 4. Shop by category (tinted; tiles → grid) → 5. New arrivals (white) → 6. Visit our store (tinted; address, hours, Call / WhatsApp / Directions; `-mb-16` so the tint meets the footer) → footer.
+  3. Browse as stories (white; one round bubble per active category, see Story view) → 4. Shop by category (tinted; tiles → grid) → 5. New arrivals (white) → 6. Visit our store (tinted; address, hours, Call / WhatsApp / Directions; `-mb-16` so the tint meets the footer) → footer.
   - {count} = `countPublicProducts()` (same filter as the public list), `productCountLabel()` rounds down to the hundred ("1,200+"; exact below 100).
 
 ## Story view (/stories/[categorySlug], components/StoryViewer.tsx, StoryBubbles.tsx)
+- Home bubbles: every active category from `getActiveCategories()` (the same list and order as the products page filter; do not filter it). Photo = first visible product with one (in stock first), else the initial letter. No available products → grey ring, opens the category grid. Mobile: snap scroll + right fade; md+: arrow buttons when the row overflows.
 - Full-screen product browser for one active category; opened from the home bubbles and "View as story" on /products?category=. Unknown/inactive category → 404; no listed products → the category grid.
 - `storyProducts()` (lib/catalog.ts, same query builder: role price, available > 0), newest first (last_received). Photo = primary image at w_1080 (GIFs animate); next 2 are preloaded.
 - Fixed overlay inside the (site) layout, so it shares the one CartProvider and QtyStepper. Max 480px on a dark backdrop. Progress bars: one per product, in blocks of 30.
@@ -124,7 +126,7 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 
 ## Banners (lib/banner-presets.ts, lib/banners.ts, app/admin/banners, components/BannerCard.tsx + BannerSlider.tsx)
 - Public slider shows banners with is_active and today (Asia/Kolkata, `todayIST()`) within starts_at..ends_at (nulls open), by sort_order. Card: 12:7 photo, label in preset colour, title, link text + arrow; whole card links to `bannerHref()` (category → /products?category=slug, product → /products/{barcode}, search → /products?q=).
-- 2+: auto-rotate 3.5 s, slide transition, dots, swipe, pause on hover; all slides rendered in one row (equal height). 1: static. 0: default "Browse {count}+ products" card → /products.
+- 2+: auto-rotate 3.5 s, slide transition, dots, swipe, pause on hover; all slides rendered in one row (equal height), each exactly the container width. The hero grid needs `grid-cols-1` (minmax(0,1fr)): an auto column grows to the slides' width and cuts the card off on phones. 1: static. 0: default "Browse {count}+ products" card → /products.
 - Admin → Banners: list (thumbnail, title, status Live / Scheduled / Off / Expired via `bannerStatus()`, dates, ▲▼ reorder, active switch, edit, delete — also deletes the photo from Cloudinary). /admin/banners/new and /admin/banners/[id]: upload (required; hint "Landscape photo, product in the centre, no text in the photo"; widget `cropping: true`, 12:7, no skip, `croppingCoordinatesMode: 'custom'` → saves crop_x/y/w/h), "Adjust crop" (react-easy-crop on the original image, 12:7, no re-upload; saved with the form), label, title, link text, link type + value (category dropdown / barcode with lookup / search text), colour presets, Show from / until, active; live preview. A replaced photo is deleted from Cloudinary; unsaved uploads are discarded on replace/cancel.
 - Every banner write revalidates / and /admin/banners.
 
