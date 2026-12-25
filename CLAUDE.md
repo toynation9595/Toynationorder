@@ -109,6 +109,7 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 ## Design
 - Playful-but-clean toy brand, white background, mobile-first. Fonts: Fredoka (headings), Inter (body). Palette tokens: brand #5B3FA0 (dark #3D2C6E), tn-orange #F07A2E, tn-pink #E8488A, tn-teal #2BB5BE, tn-yellow #F5C518.
 - Logos: `/logo-tn-mark.png` (36px tall) directly on purple in the site header and footer + "Toy Nation" text. `/logo-transparent.png` is currently unused. `/logo.png` (signboard photo) only inside LogoTile on the login card and admin/staff headers — never bare on white.
+- App icons / PWA: app/favicon.ico, app/apple-icon.png, app/manifest.ts + public/icon-192.png, icon-512.png, icon-maskable-512.png. Installable; no service worker, no offline mode. `themeColor` is in the `viewport` export of app/layout.tsx.
 - Site header: logo + name left; pill search (translucent white, submits to /products?q=) centred on md+ (max 360px), its own full-width row below the bar on mobile; nav right. Retailer header: Products, Cart, "My orders" pill; greeting strip with Logout.
 - Home (app/(site)/page.tsx, force-dynamic), in order:
   1. Hero (purple): lg+ two columns — left headline "Toys & seasonal goods, wholesale", subtext with {count}+, "Browse products" (yellow) + "Retailer login" (outline, only when logged out); right BannerSlider. Mobile: text then slider. Staggered slide-up entrance + floating confetti dots (`.tn-rise` / `.tn-float` in globals.css, off for prefers-reduced-motion).
