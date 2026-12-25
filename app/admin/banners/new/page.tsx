@@ -12,6 +12,7 @@ export default async function NewBannerPage() {
         id={null}
         initial={{
           imagePublicId: "",
+          fitMode: "fit",
           cropX: null,
           cropY: null,
           cropW: null,

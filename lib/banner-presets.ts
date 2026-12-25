@@ -24,6 +24,9 @@ export function bannerHref(type: BannerLinkType, value: string): string {
   return `/products?q=${encodeURIComponent(value)}`;
 }
 
+export const FIT_MODES = ["fit", "crop"] as const;
+export type BannerFitMode = (typeof FIT_MODES)[number];
+
 export type BannerCrop = { cropX: number | null; cropY: number | null; cropW: number | null; cropH: number | null };
 
 const CLD_BASE = () => `https://res.cloudinary.com/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`;
@@ -32,8 +35,17 @@ export function hasCrop(c?: BannerCrop | null): c is { cropX: number; cropY: num
   return !!c && c.cropX !== null && c.cropY !== null && !!c.cropW && !!c.cropH;
 }
 
-/** 12:7 banner photo: the owner's crop when set, else smart crop (g_auto). */
-export function bannerImageUrl(publicId: string, crop?: BannerCrop | null): string {
+/**
+ * 12:7 banner photo.
+ * fit: the whole photo, centred over a blurred copy of itself. (Cloudinary's b_blurred padding is
+ * video-only, hence the layer; pg_1 keeps GIFs to one still frame, animated they are several MB.)
+ * crop: the owner's crop when set, else smart crop (g_auto).
+ */
+export function bannerImageUrl(publicId: string, crop: BannerCrop & { fitMode: BannerFitMode }): string {
+  if (crop.fitMode === "fit") {
+    const layer = publicId.replaceAll("/", ":");
+    return `${CLD_BASE()}/pg_1,c_fill,w_800,h_467/e_blur:1000/e_brightness:15/l_${layer}/pg_1,c_fit,w_800,h_467/fl_layer_apply,g_center/f_auto,q_auto/${publicId}`;
+  }
   const t = hasCrop(crop)
     ? `c_crop,x_${crop.cropX},y_${crop.cropY},w_${crop.cropW},h_${crop.cropH}/c_fill,ar_12:7,w_800,f_auto,q_auto`
     : "c_fill,g_auto,ar_12:7,f_auto,q_auto,w_800";

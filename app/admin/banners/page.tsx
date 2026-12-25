@@ -3,7 +3,7 @@ import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { db, banners } from "@/lib/db";
-import { bannerImageUrl, bannerStatus, todayIST, type BannerStatus } from "@/lib/banner-presets";
+import { BANNER_FOLDER, bannerImageUrl, bannerStatus, todayIST, type BannerStatus } from "@/lib/banner-presets";
 import { deleteBanner, moveBanner, toggleBanner } from "./actions";
 import ConfirmButton from "./ConfirmButton";
 
@@ -90,7 +90,13 @@ export default async function BannersPage() {
                 </Link>
                 <form action={deleteBanner}>
                   <input type="hidden" name="id" value={b.id} />
-                  <ConfirmButton message="Delete this banner? Its photo is also removed from Cloudinary.">
+                  <ConfirmButton
+                    message={
+                      b.imagePublicId.startsWith(`${BANNER_FOLDER}/`)
+                        ? "Delete this banner? Its photo is also removed from Cloudinary."
+                        : "Delete this banner? The product keeps its photo."
+                    }
+                  >
                     <Trash2 className="h-4 w-4" />
                   </ConfirmButton>
                 </form>

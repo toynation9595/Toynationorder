@@ -176,7 +176,8 @@ export const settings = pgTable("settings", {
 export const banners = pgTable("banners", {
   id: serial("id").primaryKey(),
   imagePublicId: text("image_public_id").notNull(), // Cloudinary, folder toy-nation/banners
-  // Owner-chosen 12:7 crop in original-image pixels (null → c_fill,g_auto)
+  fitMode: text("fit_mode", { enum: ["fit", "crop"] }).notNull().default("fit"), // fit: whole photo over a blurred copy
+  // Crop mode: owner-chosen 12:7 crop in original-image pixels (null → c_fill,g_auto)
   cropX: integer("crop_x"),
   cropY: integer("crop_y"),
   cropW: integer("crop_w"),

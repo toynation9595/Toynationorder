@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { db, products, productImages, categories } from "@/lib/db";
+import { db, banners, products, productImages, categories } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
 import { CLOUDINARY_FOLDER, destroyImage } from "@/lib/cloudinary";
 import { cleanName } from "@/lib/productName";
@@ -91,8 +91,10 @@ export async function deleteImage(id: number): Promise<{ error?: string }> {
   await requireOwner();
   const [img] = await db.select().from(productImages).where(eq(productImages.id, id));
   if (!img) return {};
+  // A banner may show this photo ("Use product photo"): then keep the file, only unlink it here.
+  const [onBanner] = await db.select({ id: banners.id }).from(banners).where(eq(banners.imagePublicId, img.publicId)).limit(1);
   try {
-    await destroyImage(img.publicId);
+    if (!onBanner) await destroyImage(img.publicId);
   } catch {
     return { error: "Could not delete the image from Cloudinary. Please try again." };
   }

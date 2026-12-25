@@ -18,6 +18,7 @@ export default async function EditBannerPage({ params }: PageProps<"/admin/banne
         id={b.id}
         initial={{
           imagePublicId: b.imagePublicId,
+          fitMode: b.fitMode,
           cropX: b.cropX,
           cropY: b.cropY,
           cropW: b.cropW,

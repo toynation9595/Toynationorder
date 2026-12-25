@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { asc, eq, sql } from "drizzle-orm";
-import { db, banners, products } from "@/lib/db";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db, banners, productImages, products } from "@/lib/db";
 import { requireOwner } from "@/lib/auth";
 import { destroyImage } from "@/lib/cloudinary";
 import { shownName } from "@/lib/productName";
@@ -11,8 +11,10 @@ import {
   BANNER_COLORS,
   BANNER_FOLDER,
   BANNER_TITLE_MAX,
+  FIT_MODES,
   LINK_TYPES,
   type BannerColor,
+  type BannerFitMode,
   type BannerLinkType,
 } from "@/lib/banner-presets";
 
@@ -21,8 +23,19 @@ function done() {
   revalidatePath("/");
 }
 
+/**
+ * Deletes a banner photo from Cloudinary only when it was uploaded for banners and no banner uses it
+ * any more. Product photos shown on a banner live in another folder and are never deleted here.
+ */
+async function dropPhoto(publicId: string) {
+  if (!publicId.startsWith(`${BANNER_FOLDER}/`)) return;
+  const [used] = await db.select({ id: banners.id }).from(banners).where(eq(banners.imagePublicId, publicId));
+  if (!used) await destroyImage(publicId).catch(() => {});
+}
+
 export type BannerInput = {
   imagePublicId: string;
+  fitMode: BannerFitMode;
   cropX: number | null;
   cropY: number | null;
   cropW: number | null;
@@ -45,7 +58,8 @@ function clean(input: BannerInput) {
   const linkValue = input.linkValue.trim();
   const startsAt = DATE_RE.test(input.startsAt) ? input.startsAt : null;
   const endsAt = DATE_RE.test(input.endsAt) ? input.endsAt : null;
-  if (!input.imagePublicId.startsWith(`${BANNER_FOLDER}/`)) return { error: "Please upload a photo." };
+  if (!input.imagePublicId) return { error: "Please upload a photo." };
+  if (!FIT_MODES.includes(input.fitMode)) return { error: "Choose Fit or Crop." };
   if (!title) return { error: "Title is required." };
   if (title.length > BANNER_TITLE_MAX) return { error: `Title can be at most ${BANNER_TITLE_MAX} characters.` };
   if (!LINK_TYPES.includes(input.linkType)) return { error: "Choose a link type." };
@@ -58,6 +72,7 @@ function clean(input: BannerInput) {
   return {
     values: {
       imagePublicId: input.imagePublicId,
+      fitMode: input.fitMode,
       cropX: okCrop ? input.cropX : null,
       cropY: okCrop ? input.cropY : null,
       cropW: okCrop ? input.cropW : null,
@@ -80,11 +95,19 @@ export async function saveBanner(id: number | null, input: BannerInput): Promise
   await requireOwner();
   const r = clean(input);
   if (!r.values) return { error: r.error };
+  if (!r.values.imagePublicId.startsWith(`${BANNER_FOLDER}/`)) {
+    // Not a banner upload: must be this banner's current photo or an existing product photo.
+    const [[photo], [current]] = await Promise.all([
+      db.select({ id: productImages.id }).from(productImages).where(eq(productImages.publicId, r.values.imagePublicId)).limit(1),
+      db.select({ id: banners.id }).from(banners).where(eq(banners.imagePublicId, r.values.imagePublicId)).limit(1),
+    ]);
+    if (!photo && !current) return { error: "Please upload a photo." };
+  }
   if (id) {
     const [old] = await db.select({ img: banners.imagePublicId }).from(banners).where(eq(banners.id, id));
     if (!old) return { error: "Banner not found." };
     await db.update(banners).set({ ...r.values, updatedAt: new Date() }).where(eq(banners.id, id));
-    if (old.img !== r.values.imagePublicId) await destroyImage(old.img).catch(() => {});
+    if (old.img !== r.values.imagePublicId) await dropPhoto(old.img);
   } else {
     const [{ max }] = await db.select({ max: sql<number>`coalesce(max(${banners.sortOrder}), 0)` }).from(banners);
     await db.insert(banners).values({ ...r.values, sortOrder: Number(max) + 1 });
@@ -96,9 +119,7 @@ export async function saveBanner(id: number | null, input: BannerInput): Promise
 /** Removes an uploaded photo the form did not save (replaced or abandoned in the form). */
 export async function discardUpload(publicId: string) {
   await requireOwner();
-  if (!publicId.startsWith(`${BANNER_FOLDER}/`)) return;
-  const [used] = await db.select({ id: banners.id }).from(banners).where(eq(banners.imagePublicId, publicId));
-  if (!used) await destroyImage(publicId).catch(() => {});
+  await dropPhoto(publicId);
 }
 
 export async function deleteBanner(form: FormData) {
@@ -107,7 +128,7 @@ export async function deleteBanner(form: FormData) {
   const [b] = await db.select({ img: banners.imagePublicId }).from(banners).where(eq(banners.id, id));
   if (!b) return;
   await db.delete(banners).where(eq(banners.id, id));
-  await destroyImage(b.img).catch(() => {});
+  await dropPhoto(b.img);
   done();
 }
 
@@ -148,4 +169,19 @@ export async function lookupProduct(barcode: string): Promise<{ name: string } |
     .from(products)
     .where(eq(products.barcode, code));
   return p ? { name: shownName(p.displayName, p.erpName) } : null;
+}
+
+/** "Use product photo": the product's primary image, referenced by the same public_id (no re-upload). */
+export async function productPhoto(barcode: string): Promise<{ publicId?: string; error?: string }> {
+  await requireOwner();
+  const code = barcode.trim();
+  const [p] = await db.select({ id: products.id }).from(products).where(eq(products.barcode, code));
+  if (!p) return { error: "No product with this barcode." };
+  const [img] = await db
+    .select({ publicId: productImages.publicId })
+    .from(productImages)
+    .where(eq(productImages.barcode, code))
+    .orderBy(desc(productImages.isPrimary), asc(productImages.sortOrder))
+    .limit(1);
+  return img ? { publicId: img.publicId } : { error: "This product has no photo yet." };
 }

@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
-import { Check, Crop, Upload } from "lucide-react";
+import { Check, Crop, ImageIcon, Upload } from "lucide-react";
 import BannerCard from "@/components/BannerCard";
 import CropDialog from "./CropDialog";
 import { IMAGE_FORMATS } from "@/lib/images";
@@ -12,10 +12,11 @@ import {
   BANNER_FOLDER,
   BANNER_TITLE_MAX,
   COLOR_CLASSES,
+  FIT_MODES,
   bannerImageUrl,
   type BannerLinkType,
 } from "@/lib/banner-presets";
-import { discardUpload, lookupProduct, saveBanner, type BannerInput } from "./actions";
+import { discardUpload, lookupProduct, productPhoto, saveBanner, type BannerInput } from "./actions";
 
 type Props = {
   id: number | null;
@@ -35,8 +36,28 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
   const [looking, startLookup] = useTransition();
   const imgRef = useRef(initial.imagePublicId);
   const [cropping, setCropping] = useState(false);
+  const [fetchingPhoto, startPhoto] = useTransition();
 
   const set = <K extends keyof BannerInput>(k: K, val: BannerInput[K]) => setV((p) => ({ ...p, [k]: val }));
+
+  /** New photo in the form (upload or product photo); any crop belonged to the old one. */
+  function setPhoto(next: string) {
+    const prev = imgRef.current;
+    if (prev === next) return;
+    // An earlier unsaved upload from this form is no longer needed.
+    if (prev && prev !== initial.imagePublicId) void discardUpload(prev);
+    imgRef.current = next;
+    setV((p) => ({ ...p, imagePublicId: next, cropX: null, cropY: null, cropW: null, cropH: null }));
+  }
+
+  function takeProductPhoto() {
+    setError("");
+    startPhoto(async () => {
+      const r = await productPhoto(v.linkValue);
+      if (r.publicId) setPhoto(r.publicId);
+      else setError(r.error ?? "Could not load the product photo.");
+    });
+  }
 
   function openWidget() {
     if (!window.cloudinary) return;
@@ -48,11 +69,6 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
         folder: BANNER_FOLDER,
         multiple: false,
         maxFiles: 1,
-        cropping: true,
-        croppingAspectRatio: 12 / 7,
-        showSkipCropButton: false,
-        croppingCoordinatesMode: "custom",
-        croppingShowDimensions: true,
         resourceType: "image",
         sources: ["local", "camera", "url"],
         clientAllowedFormats: [...IMAGE_FORMATS],
@@ -73,20 +89,7 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
           setError("Upload failed. Please try again.");
           return;
         }
-        if (result?.event === "success") {
-          const next = result.info.public_id;
-          // custom coordinates: [[x, y, w, h]] in original-image pixels
-          const c = (result.info as { coordinates?: { custom?: number[][] } }).coordinates?.custom?.[0];
-          const crop =
-            c && c.length === 4
-              ? { cropX: Math.round(c[0]), cropY: Math.round(c[1]), cropW: Math.round(c[2]), cropH: Math.round(c[3]) }
-              : { cropX: null, cropY: null, cropW: null, cropH: null };
-          // An earlier unsaved upload from this form is no longer needed.
-          const prev = imgRef.current;
-          if (prev && prev !== initial.imagePublicId) void discardUpload(prev);
-          imgRef.current = next;
-          setV((p) => ({ ...p, imagePublicId: next, ...crop }));
-        }
+        if (result?.event === "success") setPhoto(result.info.public_id);
       }
     );
     widget.open();
@@ -138,19 +141,34 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
       <form onSubmit={submit} className="card space-y-4 p-5">
         <div>
           <span className="label">Photo *</span>
-          <p className="mb-2 text-sm text-gray-600">Landscape photo, product in the centre, no text in the photo</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-2 text-sm text-gray-600">Any photo works. Use Fit to show the whole photo, or Crop to fill the banner.</p>
+          <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={openWidget} disabled={!ready} className="btn-outline">
               <Upload className="h-4 w-4" aria-hidden />
               {!ready ? "Loading…" : v.imagePublicId ? "Replace photo" : "Upload photo"}
             </button>
-            {v.imagePublicId && (
+            <div role="group" aria-label="Photo display" className="flex rounded-xl border border-brand/30 bg-white p-1">
+              {FIT_MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => set("fitMode", m)}
+                  aria-pressed={v.fitMode === m}
+                  className={`rounded-lg px-4 py-1.5 text-sm font-semibold capitalize ${
+                    v.fitMode === m ? "bg-brand text-white" : "text-brand hover:bg-brand-light"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            {v.imagePublicId && v.fitMode === "crop" && (
               <button type="button" onClick={() => setCropping(true)} className="btn-outline">
                 <Crop className="h-4 w-4" aria-hidden /> Adjust crop
               </button>
             )}
           </div>
-          <p className="mt-1 text-xs text-gray-500">You choose the 12:7 crop after picking the photo. JPG, PNG, WebP or GIF, up to 10 MB.</p>
+          <p className="mt-1 text-xs text-gray-500">JPG, PNG, WebP or GIF, up to 10 MB.</p>
         </div>
 
         <div>
@@ -218,6 +236,14 @@ export default function BannerForm({ id, initial, categories, cloudName, apiKey 
                 {lookup !== null && (
                   <p className={`mt-1 text-xs ${lookup ? "text-green-700" : "text-red-600"}`}>{lookup || "No product with this barcode."}</p>
                 )}
+                <button
+                  type="button"
+                  onClick={takeProductPhoto}
+                  disabled={fetchingPhoto || !v.linkValue.trim()}
+                  className="btn-outline mt-2"
+                >
+                  <ImageIcon className="h-4 w-4" aria-hidden /> {fetchingPhoto ? "Loading…" : "Use product photo"}
+                </button>
               </>
             )}
             {v.linkType === "search" && (
