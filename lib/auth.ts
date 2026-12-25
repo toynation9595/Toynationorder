@@ -62,7 +62,7 @@ export async function requireStaff(): Promise<CurrentUser> {
 
 /** Where each role lands after login. */
 export function homeFor(role: CurrentUser["role"]): string {
-  return role === "owner" ? "/admin/orders" : role === "employee" ? "/staff/orders" : "/products";
+  return role === "owner" ? "/admin/orders" : role === "employee" ? "/staff/orders" : "/";
 }
 
 export async function requireRetailer(): Promise<CurrentUser> {

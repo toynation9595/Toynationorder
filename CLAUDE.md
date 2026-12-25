@@ -36,7 +36,7 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 
 ## Roles & pricing (CRITICAL)
 - guest: no account, RETAIL price. owner sees retail on the public site.
-- retailer: created by owner only; mobile + PIN; sees WHOLESALE price. Login → /products.
+- retailer: created by owner only; mobile + PIN; sees WHOLESALE price. Login → / (home), or the page that asked for the login.
 - owner: full admin (/admin/*), may also open /staff/*. Login → /admin/orders. No cart.
 - employee: created by owner (Admin → Employees); may use ONLY /staff/* (proxy.ts redirects everything else); login → /staff/orders; never receives customer mobile numbers (not selected server-side). No cart.
 - ERP Sales Price = WHOLESALE rate (`products.wholesale_price`). Retail = wholesale × 2 (`RETAIL_MULTIPLIER`, `priceFor()` in lib/pricing.ts). No rounding (rates/amounts numeric(12,3)); display ₹ with paise, Indian formatting.
