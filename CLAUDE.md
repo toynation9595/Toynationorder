@@ -112,8 +112,15 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 - Home (app/(site)/page.tsx, force-dynamic), in order:
   1. Hero (purple): lg+ two columns — left headline "Toys & seasonal goods, wholesale", subtext with {count}+, "Browse products" (yellow) + "Retailer login" (outline, only when logged out); right BannerSlider. Mobile: text then slider. Staggered slide-up entrance + floating confetti dots (`.tn-rise` / `.tn-float` in globals.css, off for prefers-reduced-motion).
   2. Selling points band (white, bottom border; 4 in a row / 2×2 mobile): Home delivery, Wholesale rates, Live stock, {count}+ products. These appear only here.
-  3. Shop by category (tinted) → 4. New arrivals (white) → 5. Visit our store (tinted; address, hours, Call / WhatsApp / Directions; `-mb-16` so the tint meets the footer) → footer.
+  3. Browse as stories (white; round category bubbles → /stories/{slug}) → 4. Shop by category (tinted; tiles → grid) → 5. New arrivals (white) → 6. Visit our store (tinted; address, hours, Call / WhatsApp / Directions; `-mb-16` so the tint meets the footer) → footer.
   - {count} = `countPublicProducts()` (same filter as the public list), `productCountLabel()` rounds down to the hundred ("1,200+"; exact below 100).
+
+## Story view (/stories/[categorySlug], components/StoryViewer.tsx, StoryBubbles.tsx)
+- Full-screen product browser for one active category; opened from the home bubbles and "View as story" on /products?category=. Unknown/inactive category → 404; no listed products → the category grid.
+- `storyProducts()` (lib/catalog.ts, same query builder: role price, available > 0), newest first (last_received). Photo = primary image at w_1080 (GIFs animate); next 2 are preloaded.
+- Fixed overlay inside the (site) layout, so it shares the one CartProvider and QtyStepper. Max 480px on a dark backdrop. Progress bars: one per product, in blocks of 30.
+- Photo area only: tap right/left 40% = next/previous (waits 220 ms for a double tap), swipe, swipe down = close, pinch / double-tap zoom. Buttons, ← → and Esc too. After the last product it closes. No auto-advance.
+- Close = router.back() when the previous history entry is ours, else /products?category={slug}. Story views are not recorded as 'product_view'.
 
 ## Banners (lib/banner-presets.ts, lib/banners.ts, app/admin/banners, components/BannerCard.tsx + BannerSlider.tsx)
 - Public slider shows banners with is_active and today (Asia/Kolkata, `todayIST()`) within starts_at..ends_at (nulls open), by sort_order. Card: 12:7 photo, label in preset colour, title, link text + arrow; whole card links to `bannerHref()` (category → /products?category=slug, product → /products/{barcode}, search → /products?q=).
@@ -122,7 +129,7 @@ Orders (filter by status, search order no/mobile/shop/name, packed by/at) · Ban
 - Every banner write revalidates / and /admin/banners.
 
 ## Pages
-Public: `/` · `/products` · `/products/[barcode]` · `/cart` · `/checkout` · `/order-placed/[orderNo]` · `/login`
+Public: `/` · `/products` · `/products/[barcode]` · `/stories/[categorySlug]` · `/cart` · `/checkout` · `/order-placed/[orderNo]` · `/login`
 Retailer: `/my-orders` · `/my-orders/[orderNo]`
 Owner: `/admin/{orders,orders/[id],products,import,categories,banners,banners/new,banners/[id],retailers,employees,activity,activity/[userId]}`
 Staff (employee or owner): `/staff/orders` · `/staff/orders/[id]`

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BadgePercent, Boxes, Clock, PackageCheck, Truck } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import CategoryTile from "@/components/CategoryTile";
+import StoryBubbles from "@/components/StoryBubbles";
 import BannerSlider from "@/components/BannerSlider";
 import ContactButtons, { ADDRESS, BUSINESS_HOURS } from "@/components/ContactButtons";
 import { countPublicProducts, featuredProducts, getActiveCategories } from "@/lib/catalog";
@@ -82,6 +83,8 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      <StoryBubbles cats={cats.filter((c) => c.count > 0)} />
 
       {cats.length > 0 && (
         <section className="bg-brand-light/50">

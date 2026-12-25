@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GalleryVerticalEnd } from "lucide-react";
 import ProductCard from "@/components/ProductCard";
 import LiveSearch from "@/components/LiveSearch";
 import { getActiveCategories, listProducts } from "@/lib/catalog";
@@ -71,6 +72,12 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
             </Link>
           ))}
         </div>
+      )}
+
+      {cat && cat.count > 0 && (
+        <Link href={`/stories/${cat.slug}`} className="btn-outline mb-4">
+          <GalleryVerticalEnd className="h-4 w-4" aria-hidden /> View as story
+        </Link>
       )}
 
       {products.length === 0 ? (
