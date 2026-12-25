@@ -8,6 +8,7 @@ import {
   timestamp,
   numeric,
   date,
+  jsonb,
   index,
   primaryKey,
 } from "drizzle-orm/pg-core";
@@ -26,6 +27,7 @@ export const users = pgTable("users", {
   isActive: boolean("is_active").notNull().default(true),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }), // retailers only; written at most once per 5 min
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -142,6 +144,25 @@ export const cartItems = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.barcode] })] // unique (user_id, barcode)
+);
+
+export type ActivityType = "login" | "login_failed" | "visit" | "search" | "product_view" | "cart_add" | "order_placed";
+
+/** Retailer activity (lib/activity.ts writes, lib/activity-report.ts reads). Kept 90 days. No IP addresses. */
+export const activityEvents = pgTable(
+  "activity_events",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "cascade" }), // null: login_failed for an unknown mobile
+    type: text("type").$type<ActivityType>().notNull(),
+    data: jsonb("data").$type<Record<string, string | number>>().notNull().default({}),
+    device: text("device").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("activity_events_user_idx").on(t.userId, t.createdAt),
+    index("activity_events_type_idx").on(t.type, t.createdAt),
+  ]
 );
 
 /** Key/value app settings, e.g. last_import_at (ISO timestamp of the last successful ERP import). */

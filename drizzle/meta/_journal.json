@@ -92,6 +92,13 @@
       "when": 1794724180474,
       "tag": "0012_banner_crop",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798226972754,
+      "tag": "0013_activity_events",
+      "breakpoints": true
     }
   ]
 }

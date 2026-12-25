@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { db, users } from "@/lib/db";
 import { formatDate } from "@/lib/format";
@@ -37,6 +38,9 @@ export default async function RetailersPage() {
                 <div className="font-medium text-gray-900">{r.shopName} <span className="font-normal text-gray-500">· {r.name}</span></div>
                 <div className="text-xs text-gray-500">+91 {r.mobile} · {r.city} · since {formatDate(r.createdAt)}</div>
               </div>
+              <Link href={`/admin/activity/${r.id}`} className="text-sm font-medium text-brand hover:underline">
+                View activity
+              </Link>
               {r.lockedUntil && r.lockedUntil > now && (
                 <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-600">Locked</span>
               )}

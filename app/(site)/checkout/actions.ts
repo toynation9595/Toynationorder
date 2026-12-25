@@ -9,6 +9,7 @@ import { packingChargeFor } from "@/lib/pricing";
 import { rememberPlacedOrder } from "@/lib/placed-orders";
 import { lockAvailability } from "@/lib/stock";
 import { clearCart } from "@/lib/user-cart";
+import { trackOrderPlaced } from "@/lib/activity";
 
 export type CheckoutInput = {
   lines: { barcode: string; qty: number }[];
@@ -103,7 +104,10 @@ export async function placeOrder(input: CheckoutInput): Promise<CheckoutResult> 
     throw e;
   }
 
-  if (user?.role === "retailer") await clearCart(user.id); // order placed: empty this retailer's saved cart
+  if (user?.role === "retailer") {
+    await trackOrderPlaced(user.id, orderNo, total);
+    await clearCart(user.id); // order placed: empty this retailer's saved cart
+  }
   await rememberPlacedOrder(orderNo);
   revalidatePath("/", "layout"); // stock just changed for everyone
   return { orderNo };

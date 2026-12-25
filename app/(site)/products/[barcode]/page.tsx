@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct } from "@/lib/catalog";
+import { getCurrentUser } from "@/lib/auth";
+import { trackProductView } from "@/lib/activity";
 import { formatINR } from "@/lib/format";
 import Gallery from "./Gallery";
 import QtyStepper from "@/components/QtyStepper";
@@ -13,6 +15,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[barc
   const data = await getProduct(decodeURIComponent(barcode));
   if (!data) notFound();
   const { product: p, description, images, category, priceType } = data;
+  const user = await getCurrentUser();
+  if (user?.role === "retailer") await trackProductView(user.id, p.barcode);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">

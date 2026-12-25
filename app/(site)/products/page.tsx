@@ -2,6 +2,8 @@ import Link from "next/link";
 import ProductCard from "@/components/ProductCard";
 import LiveSearch from "@/components/LiveSearch";
 import { getActiveCategories, listProducts } from "@/lib/catalog";
+import { getCurrentUser } from "@/lib/auth";
+import { trackSearch } from "@/lib/activity";
 
 // Stock and price change with every order/import: always render fresh.
 export const dynamic = "force-dynamic";
@@ -17,6 +19,10 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   const cats = await getActiveCategories();
   const cat = cats.find((c) => c.slug === slug);
   const { products, total, pages, priceType } = await listProducts({ q, categoryId: cat?.id, page });
+  if (q && page === 1) {
+    const user = await getCurrentUser();
+    if (user?.role === "retailer") await trackSearch(user.id, q, total);
+  }
 
   const href = (o: { category?: string; page?: number }) => {
     const p = new URLSearchParams();

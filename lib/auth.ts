@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, users } from "@/lib/db";
 import { SESSION_COOKIE, verifySession } from "@/lib/session";
 import type { PriceType } from "@/lib/pricing";
+import { trackSeen } from "@/lib/activity";
 
 export type CurrentUser = {
   id: number;
@@ -30,11 +31,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       shopName: users.shopName,
       city: users.city,
       isActive: users.isActive,
+      lastSeenAt: users.lastSeenAt,
     })
     .from(users)
     .where(eq(users.id, session.uid))
     .limit(1);
   if (!u || !u.isActive) return null;
+  if (u.role === "retailer") await trackSeen(u.id, u.lastSeenAt);
   return { id: u.id, role: u.role, name: u.name, mobile: u.mobile, shopName: u.shopName, city: u.city };
 });
 

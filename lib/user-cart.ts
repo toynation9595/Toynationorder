@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, cartItems } from "@/lib/db";
 import { getProductsByBarcodes } from "@/lib/catalog";
+import { trackCartAdds } from "@/lib/activity";
 
 export type CartLine = { barcode: string; qty: number };
 
@@ -25,7 +26,13 @@ export async function availableFor(barcodes: string[]): Promise<Map<string, numb
  * Returns the stored quantity per barcode.
  */
 export async function writeCartQtys(userId: number, wanted: CartLine[]): Promise<Map<string, number>> {
-  const avail = await availableFor(wanted.map((l) => l.barcode));
+  const [avail, before] = await Promise.all([
+    availableFor(wanted.map((l) => l.barcode)),
+    // Only for activity tracking: a failure here must not stop the cart write.
+    getCartLines(userId)
+      .then((ls) => new Map(ls.map((l) => [l.barcode, l.qty])))
+      .catch(() => null),
+  ]);
   const stored = new Map<string, number>();
   const keep: CartLine[] = [];
   const drop: string[] = [];
@@ -46,6 +53,10 @@ export async function writeCartQtys(userId: number, wanted: CartLine[]): Promise
         target: [cartItems.userId, cartItems.barcode],
         set: { qty: sql`excluded.qty`, updatedAt: sql`now()` },
       });
+    if (before) {
+      const added = keep.map((l) => ({ barcode: l.barcode, qty: l.qty - (before.get(l.barcode) ?? 0) }));
+      await trackCartAdds(userId, added.filter((l) => l.qty > 0));
+    }
   }
   return stored;
 }
