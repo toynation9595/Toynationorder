@@ -9,5 +9,10 @@ export function cldUrl(publicId: string, width: 400 | 1080 | 1200 | 120 = 400, s
   return `https://res.cloudinary.com/${CLOUD}/image/upload/f_auto,q_auto,w_${width}${still ? ",pg_1" : ""}/${publicId}`;
 }
 
+/** Photo for sharing: a still JPG on white (WhatsApp would treat WebP as a sticker). */
+export function shareImageUrl(publicId: string): string {
+  return `https://res.cloudinary.com/${CLOUD}/image/upload/pg_1,c_limit,w_1080,b_white,f_jpg,q_auto/${publicId}`;
+}
+
 /** Formats the upload widget accepts. */
 export const IMAGE_FORMATS = ["jpg", "jpeg", "png", "webp", "gif"] as const;

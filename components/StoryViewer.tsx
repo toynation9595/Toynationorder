@@ -7,6 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { ProductImagePlaceholder } from "@/components/ProductCard";
 import QtyStepper from "@/components/QtyStepper";
+import ShareButton from "@/components/ShareButton";
 import { useCart } from "@/lib/cart";
 import { formatINR } from "@/lib/format";
 import { cldUrl } from "@/lib/images";
@@ -341,8 +342,11 @@ export default function StoryViewer({
               <div className="shrink-0 font-heading text-2xl font-semibold text-brand-dark">{formatINR(p.price)}</div>
             </div>
           </div>
-          <div className="mt-3">
-            <QtyStepper key={p.barcode} barcode={p.barcode} max={p.available} size="lg" />
+          <div className="mt-3 flex items-start gap-3">
+            <ShareButton key={`share-${p.barcode}`} p={p} variant="button" className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <QtyStepper key={p.barcode} barcode={p.barcode} max={p.available} size="lg" />
+            </div>
           </div>
         </div>
       </div>

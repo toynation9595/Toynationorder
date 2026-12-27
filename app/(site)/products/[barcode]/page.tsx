@@ -1,18 +1,39 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProduct } from "@/lib/catalog";
 import { getCurrentUser } from "@/lib/auth";
 import { trackProductView } from "@/lib/activity";
 import { formatINR } from "@/lib/format";
+import { shareImageUrl } from "@/lib/images";
 import Gallery from "./Gallery";
 import QtyStepper from "@/components/QtyStepper";
+import ShareButton from "@/components/ShareButton";
 
 // Stock and price change with every order/import: always render fresh.
 export const dynamic = "force-dynamic";
 
+const loadProduct = cache((barcode: string) => getProduct(decodeURIComponent(barcode)));
+
+/** Link preview (WhatsApp etc.) for shared product links: name and photo, no price. */
+export async function generateMetadata({ params }: PageProps<"/products/[barcode]">): Promise<Metadata> {
+  const data = await loadProduct((await params).barcode);
+  if (!data) return {};
+  const { name, image } = data.product;
+  return {
+    openGraph: {
+      title: name,
+      description: "Toy Nation – Toys & Seasonal Wholesale, Nashik",
+      siteName: "Toy Nation",
+      images: image ? [shareImageUrl(image)] : undefined,
+    },
+  };
+}
+
 export default async function ProductPage({ params }: PageProps<"/products/[barcode]">) {
   const { barcode } = await params;
-  const data = await getProduct(decodeURIComponent(barcode));
+  const data = await loadProduct(barcode);
   if (!data) notFound();
   const { product: p, description, images, category, priceType } = data;
   const user = await getCurrentUser();
@@ -62,6 +83,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[barc
             <div className="max-w-xs">
               <QtyStepper barcode={p.barcode} max={p.available} size="lg" />
             </div>
+            <ShareButton p={p} variant="button" className="mt-2" />
           </div>
 
           {priceType === "retail" && (

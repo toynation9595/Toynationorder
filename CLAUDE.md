@@ -40,7 +40,7 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 - owner: full admin (/admin/*), may also open /staff/*. Login → /admin/orders. No cart.
 - employee: created by owner (Admin → Employees); may use ONLY /staff/* (proxy.ts redirects everything else); login → /staff/orders; never receives customer mobile numbers (not selected server-side). No cart.
 - ERP Sales Price = WHOLESALE rate (`products.wholesale_price`). Retail = wholesale × 2 (`RETAIL_MULTIPLIER`, `priceFor()` in lib/pricing.ts). No rounding (rates/amounts numeric(12,3)); display ₹ with paise, Indian formatting.
-- Price is decided on the server from the session. Browser product data has ONE `price` field; never send wholesale to a guest. Admin products shows Wholesale and Retail (×2).
+- Price is decided on the server from the session. Browser product data has ONE `price` field to show, plus `shareRate` (always retail, only for share captions); never send wholesale to a guest. Admin products shows Wholesale and Retail (×2).
 - Packing charge: wholesale orders only, 1% of items subtotal (`PACKING_CHARGE_RATE`, `packingChargeFor()`), stored in orders.packing_charge; orders.total = items + packing charge. Shown as "Packing charges (1%)" in cart, checkout, order-placed, WhatsApp, my-orders, admin, staff.
 - Checkout ignores client prices and recalculates every line. Existing orders keep their snapshot rates. No GST, no MOQ, qty = positive integer.
 - Mobiles: India only; users type 10 digits (`^[6-9]\d{9}$`), stored as 10 digits, "+91" fixed prefix in inputs, WhatsApp links use `91` + number.
@@ -80,6 +80,7 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 - ONE query builder `queryPublicProducts()` for home, /products, search, product page, cart and checkout; returns `available` as a number and one `price`.
 - Pagination: components/Pagination.tsx + lib/paging.ts on /products (24 per page), Admin → Orders / Products and the activity timeline. ?page=N keeps the filters (category/search changes reset it); out-of-range → first/last page. Links end in `#list`, so each paginated list needs id="list".
 - Product card: image (GIF → first frame), name (2 lines), barcode, unit, "Stock: n", price, QtyStepper (Add / − qty + capped at available; "Max n available"; "Out of stock" at 0).
+- Share (components/ShareButton.tsx; cards, product page, story view): device share menu with the photo (`shareImageUrl()`: still JPG) and caption (name, RETAIL rate for everyone, barcode, link). No share menu → WhatsApp with the caption. Product pages have Open Graph name + photo, no price.
 - Product page: gallery (GIFs animate), description, stock, large QtyStepper. Cart page: "You may also like" row (same categories, fallback newest; excludes cart items).
 
 ## Cart (lib/cart.ts, components/CartProvider.tsx — one context for header link, mobile bar, steppers, cart, checkout)

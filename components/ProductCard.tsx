@@ -4,6 +4,7 @@ import { formatINR } from "@/lib/format";
 import { cldUrl } from "@/lib/images";
 import type { PublicProduct } from "@/lib/catalog";
 import QtyStepper from "./QtyStepper";
+import ShareButton from "./ShareButton";
 
 export function ProductImagePlaceholder() {
   return (
@@ -17,7 +18,7 @@ export default function ProductCard({ p }: { p: PublicProduct }) {
   const href = `/products/${encodeURIComponent(p.barcode)}`;
   const available = p.available; // one value drives both the label and the stepper limit
   return (
-    <div className="card flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(61,44,110,0.14)]">
+    <div className="card relative flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(61,44,110,0.14)]">
       <Link href={href} className="relative block aspect-square overflow-hidden border-b border-gray-100 bg-white">
         {p.image ? (
           <img src={cldUrl(p.image, 400, p.imageGif)} alt={p.name} loading="lazy" className="h-full w-full object-contain p-2" />
@@ -25,6 +26,7 @@ export default function ProductCard({ p }: { p: PublicProduct }) {
           <ProductImagePlaceholder />
         )}
       </Link>
+      <ShareButton p={p} className="absolute right-2 top-2" />
       <div className="flex flex-1 flex-col p-3">
         <Link href={href} className="line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-5 text-gray-900 hover:text-brand">
           {p.name}

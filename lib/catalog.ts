@@ -7,13 +7,15 @@ import { availableSql } from "@/lib/stock";
 import { shownName } from "@/lib/productName";
 import { pageCount } from "@/lib/paging";
 
-/** Product as sent to the browser: ONE price field only, decided by the server. Keyed by barcode. */
+/** Product as sent to the browser: ONE price to show, decided by the server. Keyed by barcode. */
 export type PublicProduct = {
   barcode: string;
   code: string;
   name: string;
   unit: string;
   price: number;
+  /** Always the RETAIL rate, for share captions: a retailer's share must not reveal wholesale. */
+  shareRate: number;
   /** Units that can still be ordered (ERP stock minus reserved). */
   available: number;
   inStock: boolean;
@@ -130,6 +132,7 @@ async function queryPublicProducts(opts: {
         name: shownName(r.displayName, r.erpName),
         unit: r.unit,
         price: priceFor(r.wholesalePrice, pt),
+        shareRate: priceFor(r.wholesalePrice, "retail"),
         available,
         inStock: available > 0,
         image: r.image,
