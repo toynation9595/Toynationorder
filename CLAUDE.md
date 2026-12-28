@@ -80,7 +80,7 @@ Local: `.env.local` (git-ignored). Vercel: production env vars (NEXT_PUBLIC_* ar
 - ONE query builder `queryPublicProducts()` for home, /products, search, product page, cart and checkout; returns `available` as a number and one `price`.
 - Pagination: components/Pagination.tsx + lib/paging.ts on /products (24 per page), Admin → Orders / Products and the activity timeline. ?page=N keeps the filters (category/search changes reset it); out-of-range → first/last page. Links end in `#list`, so each paginated list needs id="list".
 - Product card: image (GIF → first frame), name (2 lines), barcode, unit, "Stock: n", price, QtyStepper (Add / − qty + capped at available; "Max n available"; "Out of stock" at 0).
-- Share (components/ShareButton.tsx; cards, product page, story view): device share menu with the photo (`shareImageUrl()`: still JPG) and caption (name, RETAIL rate for everyone, barcode, link). No share menu → WhatsApp with the caption. Product pages have Open Graph name + photo, no price.
+- Share (components/ShareButton.tsx; cards, product page, story view): device share menu with the photo (`shareImageUrl()`: still JPG) and caption (name, "MRP" = RETAIL rate for everyone, barcode, "Buy now:" link). No share menu → WhatsApp with the caption. Product pages have Open Graph name + photo, no price.
 - Product page: gallery (GIFs animate), description, stock, large QtyStepper. Cart page: "You may also like" row (same categories, fallback newest; excludes cart items).
 
 ## Cart (lib/cart.ts, components/CartProvider.tsx — one context for header link, mobile bar, steppers, cart, checkout)

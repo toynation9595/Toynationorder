@@ -11,10 +11,10 @@ type Props = { p: PublicProduct; variant?: "icon" | "button"; className?: string
 function caption(p: PublicProduct): string {
   return [
     `*${p.name}*`,
-    `Rate: ${formatINR(p.shareRate)}${p.unit ? ` / ${p.unit}` : ""}`,
+    `MRP: ${formatINR(p.shareRate)}${p.unit ? ` / ${p.unit}` : ""}`,
     `Barcode: ${p.barcode}`,
     "",
-    `${window.location.origin}/products/${encodeURIComponent(p.barcode)}`,
+    `Buy now: ${window.location.origin}/products/${encodeURIComponent(p.barcode)}`,
   ].join("\n");
 }
 
@@ -30,7 +30,7 @@ async function fetchPhoto(p: PublicProduct): Promise<File | null> {
 }
 
 /**
- * Shares the product photo with a caption (name, retail rate, barcode, link) through the device's
+ * Shares the product photo with a caption (name, MRP = retail rate, barcode, Buy now link) through the device's
  * share menu. Browsers without one open WhatsApp with the caption; the link preview shows the photo.
  */
 export default function ShareButton({ p, variant = "icon", className = "" }: Props) {
